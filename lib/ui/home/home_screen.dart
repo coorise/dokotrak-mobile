@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../../models/domain_models.dart';
 import '../../state/app_state.dart';
 import '../settings/settings_screen.dart';
@@ -60,9 +61,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return RefreshIndicator(
       onRefresh: state.refreshAllData,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      child: ResponsiveCenter(
+        maxWidth: 1480,
+        child: ListView(
+          padding: Responsive.pagePadding(context),
+          children: [
           // Quick AI Assistant Banner
           Container(
             padding: const EdgeInsets.all(16),
@@ -158,13 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 8),
           if (_catalogsGrid)
-            GridView.count(
+            GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 2.4,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 260,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                mainAxisExtent: 46,
+              ),
               children: [
                 _CatalogChip(
                   label: '${s.t('all_catalogs')} (${state.instruments.length})',
@@ -308,12 +313,8 @@ class _HomeScreenState extends State<HomeScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.86,
-              ),
+              gridDelegate:
+                  Responsive.instrumentGrid(context, cardHeight: 242),
               itemCount: filtered.length,
               itemBuilder: (context, idx) {
                 final inst = filtered[idx];
@@ -340,6 +341,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   .toList(),
             ),
         ],
+      ),
       ),
     );
   }

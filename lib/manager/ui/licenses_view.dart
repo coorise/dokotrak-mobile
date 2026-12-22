@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/security/license_codec.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../models/manager_models.dart';
 import '../state/manager_state.dart';
 
@@ -315,45 +316,57 @@ class _LicensesViewState extends State<LicensesView> {
           .contains(q);
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'License Key Manager (${widget.manager.licenses.length})',
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Generate, verify, copy, and track offline HMAC-SHA256 DKTK activation keys directly from the UI (no CLI required).',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.mutedForeground,
+    return ResponsiveCenter(
+      maxWidth: 1360,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'License Key Manager (${widget.manager.licenses.length})',
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Generate, verify, copy, and track offline HMAC-SHA256 DKTK activation keys directly from the UI (no CLI required).',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ShadButton.outline(
+                    onPressed:
+                        widget.manager.licenses.isEmpty ? null : _exportCsv,
+                    leading: const Icon(LucideIcons.fileSpreadsheet, size: 15),
+                    child: const Text('Export CSV'),
+                  ),
+                  ShadButton(
+                    onPressed: _showGenerateLicenseDialog,
+                    leading: const Icon(LucideIcons.keyRound, size: 15),
+                    child: const Text('Generate License'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            ShadButton.outline(
-              onPressed: widget.manager.licenses.isEmpty ? null : _exportCsv,
-              leading: const Icon(LucideIcons.fileSpreadsheet, size: 15),
-              child: const Text('Export CSV'),
-            ),
-            const SizedBox(width: 8),
-            ShadButton(
-              onPressed: _showGenerateLicenseDialog,
-              leading: const Icon(LucideIcons.keyRound, size: 15),
-              child: const Text('Generate License'),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 16),
 
         // Live Key Verifier Card
@@ -577,6 +590,7 @@ class _LicensesViewState extends State<LicensesView> {
             );
           }),
       ],
+      ),
     );
   }
 }

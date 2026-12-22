@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../../models/domain_models.dart';
 import '../../models/model_config.dart';
 import '../../services/file_storage_service.dart';
@@ -284,9 +285,11 @@ class _SettingsScreenState extends State<SettingsScreen>
         filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
+    return ResponsiveCenter(
+      maxWidth: 1440,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
         // Search bar (matching Home style)
         ShadInput(
           controller: _instSearchCtrl,
@@ -406,12 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 0.92,
-            ),
+            gridDelegate: Responsive.instrumentGrid(context, cardHeight: 196),
             itemCount: filtered.length,
             itemBuilder: (_, idx) {
               final inst = filtered[idx];
@@ -546,6 +544,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             );
           }),
       ],
+      ),
     );
   }
 
@@ -576,9 +575,11 @@ class _SettingsScreenState extends State<SettingsScreen>
             (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
+    return ResponsiveCenter(
+      maxWidth: 1440,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
         ShadInput(
           controller: _catSearchCtrl,
           placeholder: Text(s.isFr
@@ -660,12 +661,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.2,
-            ),
+            gridDelegate: Responsive.catalogGrid(context, cardHeight: 118),
             itemCount: filtered.length,
             itemBuilder: (_, idx) {
               final cat = filtered[idx];
@@ -764,6 +760,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           ),
       ],
+      ),
     );
   }
 

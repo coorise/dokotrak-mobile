@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../../ui/shell/main_shell.dart';
 import '../state/manager_state.dart';
 
@@ -25,10 +26,12 @@ class WorkspaceEditorView extends StatelessWidget {
 
     return Column(
       children: [
-        // Top Admin Workspace Breadcrumb Bar
+        // Top Admin Workspace Breadcrumb Bar (responsive on mobile & desktop)
         Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(
+            horizontal: Responsive.isMobile(context) ? 10 : 16,
+            vertical: 8,
+          ),
           decoration: BoxDecoration(
             color: AppTheme.primaryIndigo.withValues(alpha: 0.14),
             border: Border(bottom: BorderSide(color: theme.colorScheme.border)),
@@ -39,7 +42,7 @@ class WorkspaceEditorView extends StatelessWidget {
                 size: ShadButtonSize.sm,
                 onPressed: manager.exitWorkspace,
                 leading: const Icon(LucideIcons.arrowLeft, size: 14),
-                child: const Text('Back to Workspaces'),
+                child: Text(Responsive.isMobile(context) ? 'Back' : 'Back to Workspaces'),
               ),
               const SizedBox(width: 12),
               Container(

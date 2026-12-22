@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../../state/app_state.dart';
 import '../chat/chat_screen.dart';
 import '../home/home_screen.dart';
@@ -46,7 +47,10 @@ class _MainShellState extends State<MainShell> {
           children: [
             // TOP NAVBAR: Brand Logo + App Name on Left | Search Trigger | Theme | Language | Settings
             Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              padding: EdgeInsets.symmetric(
+                horizontal: Responsive.isMobile(context) ? 12 : 20,
+                vertical: 10,
+              ),
               decoration: BoxDecoration(
                 color: theme.colorScheme.card,
                 border: Border(
@@ -262,16 +266,57 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
 
-            // MAIN TAB BODY
+            // MAIN TAB BODY (NavigationRail on desktop >=880px, BottomBar on mobile/tablet)
             Expanded(
-              child: IndexedStack(
-                index: state.currentTabIndex,
+              child: Row(
                 children: [
-                  HomeScreen(appState: state),
-                  ChatScreen(appState: state),
-                  ProfileScreen(
-                    appState: state,
-                    onOpenSettings: _openSettings,
+                  if (Responsive.width(context) >= 880)
+                    Container(
+                      width: 78,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.card,
+                        border: Border(
+                          right: BorderSide(color: theme.colorScheme.border),
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Column(
+                        children: [
+                          _RailNavItem(
+                            icon: LucideIcons.home,
+                            label: s.t('nav_home'),
+                            active: state.currentTabIndex == 0,
+                            onTap: () => state.setTab(0),
+                          ),
+                          const SizedBox(height: 8),
+                          _RailNavItem(
+                            icon: LucideIcons.messageSquare,
+                            label: s.t('nav_chat'),
+                            active: state.currentTabIndex == 1,
+                            onTap: () => state.setTab(1),
+                          ),
+                          const SizedBox(height: 8),
+                          _RailNavItem(
+                            icon: LucideIcons.user,
+                            label: s.t('nav_profile'),
+                            active: state.currentTabIndex == 2,
+                            onTap: () => state.setTab(2),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: IndexedStack(
+                      index: state.currentTabIndex,
+                      children: [
+                        HomeScreen(appState: state),
+                        ChatScreen(appState: state),
+                        ProfileScreen(
+                          appState: state,
+                          onOpenSettings: _openSettings,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -280,35 +325,94 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
 
-      // BOTTOM NAVIGATION BAR: Home, Chat, Profile
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.card,
-          border: Border(top: BorderSide(color: theme.colorScheme.border)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+      // BOTTOM NAVIGATION BAR on mobile/compact screens (<880px)
+      bottomNavigationBar: Responsive.width(context) >= 880
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.card,
+                border:
+                    Border(top: BorderSide(color: theme.colorScheme.border)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _NavItem(
+                      icon: LucideIcons.home,
+                      label: s.t('nav_home'),
+                      active: state.currentTabIndex == 0,
+                      onTap: () => state.setTab(0),
+                    ),
+                    _NavItem(
+                      icon: LucideIcons.messageSquare,
+                      label: s.t('nav_chat'),
+                      active: state.currentTabIndex == 1,
+                      onTap: () => state.setTab(1),
+                    ),
+                    _NavItem(
+                      icon: LucideIcons.user,
+                      label: s.t('nav_profile'),
+                      active: state.currentTabIndex == 2,
+                      onTap: () => state.setTab(2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _RailNavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _RailNavItem({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final color = active
+        ? AppTheme.primaryIndigo
+        : theme.colorScheme.mutedForeground;
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 60,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: active
+                ? AppTheme.primaryIndigo.withValues(alpha: 0.14)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _NavItem(
-                icon: LucideIcons.home,
-                label: s.t('nav_home'),
-                active: state.currentTabIndex == 0,
-                onTap: () => state.setTab(0),
-              ),
-              _NavItem(
-                icon: LucideIcons.messageSquare,
-                label: s.t('nav_chat'),
-                active: state.currentTabIndex == 1,
-                onTap: () => state.setTab(1),
-              ),
-              _NavItem(
-                icon: LucideIcons.user,
-                label: s.t('nav_profile'),
-                active: state.currentTabIndex == 2,
-                onTap: () => state.setTab(2),
+              Icon(icon, size: 20, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
               ),
             ],
           ),

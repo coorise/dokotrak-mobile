@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../state/manager_state.dart';
 
 class OverviewView extends StatelessWidget {
@@ -24,48 +25,54 @@ class OverviewView extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        // Header
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Overview Dashboard',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Prepare customer workspaces, index industrial docs, test AI chat, and ship ready-to-import .dokotrak bundles + license keys.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.mutedForeground,
+    return ResponsiveCenter(
+      maxWidth: 1480,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
+          // Header
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Overview Dashboard',
+                      style:
+                          TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Prepare customer workspaces, index industrial docs, test AI chat, and ship ready-to-import .dokotrak bundles + license keys.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            ShadButton(
-              onPressed: onCreateWorkspace,
-              leading: const Icon(LucideIcons.folderPlus, size: 15),
-              child: const Text('New Workspace'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
+              ShadButton(
+                onPressed: onCreateWorkspace,
+                leading: const Icon(LucideIcons.folderPlus, size: 15),
+                child: const Text('New Workspace'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
 
-        // KPI Cards
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth > 900
-                ? 4
-                : (constraints.maxWidth > 550 ? 2 : 1);
-            final cards = [
+          // Responsive KPI Cards (1 -> 2 -> 3 -> 4 columns dynamically)
+          GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: Responsive.kpiGrid(context),
+            children: [
               _kpiCard(
                 context,
                 title: 'Customer Workspaces',
@@ -98,18 +105,8 @@ class OverviewView extends StatelessWidget {
                 icon: LucideIcons.cpu,
                 accent: Colors.amberAccent,
               ),
-            ];
-            return GridView.count(
-              crossAxisCount: cols,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: cols == 4 ? 2.1 : 2.6,
-              children: cards,
-            );
-          },
-        ),
+            ],
+          ),
         const SizedBox(height: 22),
 
         // Quick Actions Bar
@@ -195,6 +192,7 @@ class OverviewView extends StatelessWidget {
           },
         ),
       ],
+      ),
     );
   }
 

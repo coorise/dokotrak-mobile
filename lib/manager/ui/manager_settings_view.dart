@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../services/manager_store_service.dart';
 import '../state/manager_state.dart';
 
@@ -77,9 +78,11 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
     final m = widget.manager;
     final theme = ShadTheme.of(context);
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
+    return ResponsiveCenter(
+      maxWidth: 1120,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
         const Text(
           'Global Manager Settings',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
@@ -217,6 +220,7 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
           ),
         ),
       ],
+      ),
     );
   }
 

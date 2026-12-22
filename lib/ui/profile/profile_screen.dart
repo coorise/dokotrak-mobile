@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../../models/model_config.dart';
 import '../../services/file_storage_service.dart';
 import '../../state/app_state.dart';
@@ -117,9 +118,11 @@ class ProfileScreen extends StatelessWidget {
                 ?.name ??
             'Offline Retrieval (No GGUF loaded)');
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    return ResponsiveCenter(
+      maxWidth: 960,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
         // Profile Header Card
         ShadCard(
           child: Row(
@@ -327,6 +330,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/responsive.dart';
 import '../models/manager_models.dart';
 import '../state/manager_state.dart';
 
@@ -210,45 +211,56 @@ class _WorkspacesViewState extends State<WorkspacesView> {
           .contains(q);
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Customer Workspaces (${widget.manager.workspaces.length})',
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Each workspace is fully isolated (own ToStore DB, RAG index, docs & AI preferences) and exports as a portable .dokotrak file.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.mutedForeground,
+    return ResponsiveCenter(
+      maxWidth: 1520,
+      child: ListView(
+        padding: Responsive.pagePadding(context),
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Customer Workspaces (${widget.manager.workspaces.length})',
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Each workspace is fully isolated (own ToStore DB, RAG index, docs & AI preferences) and exports as a portable .dokotrak file.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ShadButton.outline(
+                    onPressed: _importNewWorkspaceFromBundle,
+                    leading: const Icon(LucideIcons.folderInput, size: 15),
+                    child: const Text('Import .dokotrak'),
+                  ),
+                  ShadButton(
+                    onPressed: () => showCreateWorkspaceDialog(),
+                    leading: const Icon(LucideIcons.folderPlus, size: 15),
+                    child: const Text('New Workspace'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            ShadButton.outline(
-              onPressed: _importNewWorkspaceFromBundle,
-              leading: const Icon(LucideIcons.folderInput, size: 15),
-              child: const Text('Import .dokotrak'),
-            ),
-            const SizedBox(width: 8),
-            ShadButton(
-              onPressed: () => showCreateWorkspaceDialog(),
-              leading: const Icon(LucideIcons.folderPlus, size: 15),
-              child: const Text('New Workspace'),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 16),
 
         ShadInput(
@@ -296,24 +308,14 @@ class _WorkspacesViewState extends State<WorkspacesView> {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = constraints.maxWidth > 1050
-                  ? 3
-                  : (constraints.maxWidth > 680 ? 2 : 1);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.48,
-                ),
-                itemCount: filtered.length,
-                itemBuilder: (context, idx) {
-                  final ws = filtered[idx];
-                  return Container(
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: Responsive.workspaceGrid(context),
+            itemCount: filtered.length,
+            itemBuilder: (context, idx) {
+              final ws = filtered[idx];
+              return Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.card,
@@ -454,10 +456,9 @@ class _WorkspacesViewState extends State<WorkspacesView> {
                     ),
                   );
                 },
-              );
-            },
-          ),
+              ),
       ],
+      ),
     );
   }
 
