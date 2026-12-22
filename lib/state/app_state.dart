@@ -19,8 +19,13 @@ import '../services/llm_service.dart';
 import '../services/rag_service.dart';
 
 class AppState extends ChangeNotifier {
-  final DatabaseService dbService = DatabaseService();
-  final FileStorageService storageService = FileStorageService();
+  final String? workspaceId;
+  final String? workspaceRootPath;
+  final String? sharedModelsDirPath;
+  final bool skipLicenseGate;
+
+  late final DatabaseService dbService;
+  late final FileStorageService storageService;
   final HuggingFaceService hfService = HuggingFaceService();
   final LicenseService licenseService = LicenseService();
   final LlmService llmService = LlmService();
@@ -31,7 +36,7 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
   Timer? _licenseCheckTimer;
 
-  bool get isLicensed => licenseService.isValid;
+  bool get isLicensed => skipLicenseGate || licenseService.isValid;
 
   bool isInitialized = false;
   bool onboardingCompleted = false;
@@ -131,29 +136,56 @@ class AppState extends ChangeNotifier {
           ? const []
           : (sessionAttachedDocNames[activeConversationId!] ?? const []);
 
-  AppState() {
+  AppState({
+    this.workspaceId,
+    this.workspaceRootPath,
+    this.sharedModelsDirPath,
+    this.skipLicenseGate = false,
+  }) {
+    final dbDir = workspaceRootPath != null
+        ? '$workspaceRootPath${Platform.pathSeparator}db'
+        : null;
+    final dataDir = workspaceRootPath != null
+        ? '$workspaceRootPath${Platform.pathSeparator}data'
+        : null;
+    dbService = DatabaseService(
+      customDbDirPath: dbDir,
+      dbName: workspaceId != null ? 'ws_${workspaceId!.replaceAll('-', '_')}' : 'dokotrak_local',
+    );
+    storageService = FileStorageService(
+      customRootDirPath: dataDir,
+      sharedModelsDirPath: sharedModelsDirPath,
+    );
     ragService = RagService(db: dbService, llm: llmService);
     agentService = AgentService(llm: llmService, rag: ragService);
   }
 
+  File? get _workspacePrefsFile => workspaceRootPath == null
+      ? null
+      : File('$workspaceRootPath${Platform.pathSeparator}workspace_prefs.json');
+
   Future<void> init() async {
     if (isInitialized) return;
     _prefs = await SharedPreferences.getInstance();
-    await licenseService.init(_prefs!);
+    if (!skipLicenseGate) {
+      await licenseService.init(_prefs!);
+    }
     await storageService.init();
     await dbService.init();
 
     // Periodic expiration check (logs out automatically if key expires)
-    _licenseCheckTimer?.cancel();
-    _licenseCheckTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
-      final wasValid = licenseService.isValid;
-      await licenseService.revalidate();
-      if (wasValid && !licenseService.isValid) {
-        notifyListeners();
-      }
-    });
+    if (!skipLicenseGate) {
+      _licenseCheckTimer?.cancel();
+      _licenseCheckTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
+        final wasValid = licenseService.isValid;
+        await licenseService.revalidate();
+        if (wasValid && !licenseService.isValid) {
+          notifyListeners();
+        }
+      });
+    }
 
-    _loadPrefs();
+    await _loadPrefs();
     await refreshAllData();
 
     // Pre-warm active local Chat/VL + Embedding models in background at startup
@@ -164,6 +196,12 @@ class AppState extends ChangeNotifier {
 
     isInitialized = true;
     notifyListeners();
+  }
+
+  Future<void> closeWorkspace() async {
+    _licenseCheckTimer?.cancel();
+    await llmService.dispose();
+    await dbService.close();
   }
 
   Future<void> _prewarmResidentModels() async {
@@ -180,7 +218,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _loadPrefs() {
+  Future<void> _loadPrefs() async {
+    final wsFile = _workspacePrefsFile;
+    if (wsFile != null) {
+      onboardingCompleted = true;
+      if (await wsFile.exists()) {
+        try {
+          final map = jsonDecode(await wsFile.readAsString()) as Map<String, dynamic>;
+          final themeStr = '${map['theme_mode'] ?? 'dark'}';
+          themeMode = themeStr == 'light' ? ThemeMode.light : ThemeMode.dark;
+          language = '${map['language'] ?? 'en'}';
+          if (map['user_profile'] is Map<String, dynamic>) {
+            userProfile = UserProfile.fromJson(map['user_profile'] as Map<String, dynamic>);
+          }
+          if (map['inference_settings'] is Map<String, dynamic>) {
+            inferenceSettings = InferenceSettings.fromJson(
+              map['inference_settings'] as Map<String, dynamic>,
+            );
+          }
+        } catch (_) {}
+      }
+      return;
+    }
+
     final p = _prefs;
     if (p == null) return;
     onboardingCompleted = p.getBool('onboarding_completed') ?? false;
@@ -208,6 +268,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _savePrefs() async {
+    final wsFile = _workspacePrefsFile;
+    if (wsFile != null) {
+      if (!await wsFile.parent.exists()) {
+        await wsFile.parent.create(recursive: true);
+      }
+      await wsFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert({
+          'theme_mode': themeMode == ThemeMode.light ? 'light' : 'dark',
+          'language': language,
+          'user_profile': userProfile.toJson(),
+          'inference_settings': inferenceSettings.toJson(),
+        }),
+      );
+      return;
+    }
+
     final p = _prefs;
     if (p == null) return;
     await p.setBool('onboarding_completed', onboardingCompleted);

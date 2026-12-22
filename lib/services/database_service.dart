@@ -39,25 +39,46 @@ class DocChunkRecord {
 class DatabaseService {
   static const int vectorDims = 256;
 
+  final String? customDbDirPath;
+  final String dbName;
+
   ToStore? _db;
   final _uuid = const Uuid();
+
+  DatabaseService({
+    this.customDbDirPath,
+    this.dbName = 'dokotrak_local',
+  });
 
   bool get isReady => _db != null;
   ToStore get db => _db!;
 
   Future<void> init() async {
     if (_db != null) return;
-    final dir = await getApplicationDocumentsDirectory();
-    final dbDir = Directory('${dir.path}${Platform.pathSeparator}dokotrak_db');
+    final Directory dbDir;
+    if (customDbDirPath != null && customDbDirPath!.isNotEmpty) {
+      dbDir = Directory(customDbDirPath!);
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      dbDir = Directory('${dir.path}${Platform.pathSeparator}dokotrak_db');
+    }
     if (!await dbDir.exists()) {
       await dbDir.create(recursive: true);
     }
 
     _db = await ToStore.open(
       dbPath: dbDir.path,
-      dbName: 'dokotrak_local',
+      dbName: dbName,
       schemas: _schemas,
     );
+  }
+
+  Future<void> close() async {
+    if (_db == null) return;
+    try {
+      await _db!.close();
+    } catch (_) {}
+    _db = null;
   }
 
   List<TableSchema> get _schemas => [

@@ -35,6 +35,9 @@ class StorageStats {
 /// Manages local file storage (documents, images, GGUF models) and
 /// `.dokotrak` portable workspace backup/restore bundles.
 class FileStorageService {
+  final String? customRootDirPath;
+  final String? sharedModelsDirPath;
+
   final _uuid = const Uuid();
   late Directory _rootDir;
   late Directory _filesDir;
@@ -43,6 +46,12 @@ class FileStorageService {
   late Directory _backupsDir;
   bool _initialized = false;
 
+  FileStorageService({
+    this.customRootDirPath,
+    this.sharedModelsDirPath,
+  });
+
+  Directory get rootDir => _rootDir;
   Directory get filesDir => _filesDir;
   Directory get imagesDir => _imagesDir;
   Directory get modelsDir => _modelsDir;
@@ -50,11 +59,17 @@ class FileStorageService {
 
   Future<void> init() async {
     if (_initialized) return;
-    final appDoc = await getApplicationDocumentsDirectory();
-    _rootDir = Directory('${appDoc.path}${Platform.pathSeparator}dokotrak_data');
+    if (customRootDirPath != null && customRootDirPath!.isNotEmpty) {
+      _rootDir = Directory(customRootDirPath!);
+    } else {
+      final appDoc = await getApplicationDocumentsDirectory();
+      _rootDir = Directory('${appDoc.path}${Platform.pathSeparator}dokotrak_data');
+    }
     _filesDir = Directory('${_rootDir.path}${Platform.pathSeparator}files');
     _imagesDir = Directory('${_rootDir.path}${Platform.pathSeparator}images');
-    _modelsDir = Directory('${_rootDir.path}${Platform.pathSeparator}models');
+    _modelsDir = (sharedModelsDirPath != null && sharedModelsDirPath!.isNotEmpty)
+        ? Directory(sharedModelsDirPath!)
+        : Directory('${_rootDir.path}${Platform.pathSeparator}models');
     _backupsDir = Directory('${_rootDir.path}${Platform.pathSeparator}backups');
 
     for (final d in [_rootDir, _filesDir, _imagesDir, _modelsDir, _backupsDir]) {
@@ -211,6 +226,12 @@ class FileStorageService {
     }
 
     if (dbData != null) {
+      String remapPath(String oldPath, Directory targetDir) {
+        if (oldPath.isEmpty) return oldPath;
+        final baseName = oldPath.split(RegExp(r'[/\\]')).last;
+        return '${targetDir.path}${Platform.pathSeparator}$baseName';
+      }
+
       // Rewrite file local_path entries to current device storage paths
       final filesList = dbData['files'];
       if (filesList is List) {
@@ -218,9 +239,43 @@ class FileStorageService {
           if (item is Map<String, dynamic>) {
             final oldPath = '${item['local_path'] ?? ''}';
             if (oldPath.isNotEmpty) {
-              final baseName = oldPath.split(RegExp(r'[/\\]')).last;
-              item['local_path'] =
-                  '${_filesDir.path}${Platform.pathSeparator}$baseName';
+              item['local_path'] = remapPath(oldPath, _filesDir);
+            }
+          }
+        }
+      }
+
+      // Rewrite catalog & instrument image paths to current device storage paths
+      final catalogsList = dbData['catalogs'];
+      if (catalogsList is List) {
+        for (final item in catalogsList) {
+          if (item is Map<String, dynamic>) {
+            final img = '${item['image_path'] ?? ''}';
+            if (img.isNotEmpty) {
+              item['image_path'] = remapPath(img, _imagesDir);
+            }
+          }
+        }
+      }
+      final instList = dbData['instruments'];
+      if (instList is List) {
+        for (final item in instList) {
+          if (item is Map<String, dynamic>) {
+            final banner = '${item['banner_image_path'] ?? ''}';
+            if (banner.isNotEmpty) {
+              item['banner_image_path'] = remapPath(banner, _imagesDir);
+            }
+            final imgsJson = '${item['images_json'] ?? ''}';
+            if (imgsJson.isNotEmpty) {
+              try {
+                final decoded = jsonDecode(imgsJson);
+                if (decoded is List) {
+                  final remapped = decoded
+                      .map((e) => remapPath('$e', _imagesDir))
+                      .toList();
+                  item['images_json'] = jsonEncode(remapped);
+                }
+              } catch (_) {}
             }
           }
         }

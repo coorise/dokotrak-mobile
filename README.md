@@ -21,7 +21,7 @@ It replaces legacy client-server + proot mobile deployments with a single native
   - **Android NDK `28.2.13676358`**
   - Java 17 (JDK 17)
 - **Optional (Desktop/iOS)**:
-  - Visual Studio 2022 (Desktop development with C++) for Windows builds
+  - Visual Studio 2022 (Desktop development with C++) + **`nuget.exe` on `PATH`** (required by `flutter_tts` on Windows; download from `https://dist.nuget.org/win-x86-commandline/latest/nuget.exe`)
   - Xcode for iOS / macOS builds
 
 ---
@@ -47,12 +47,15 @@ dokotrak-mobile/
 │   └── customer/
 │       └── USER_GUIDE.md             # Hands-on customer guide with screenshots
 ├── lib/
-│   ├── main.dart                     # App entrypoint, ShadApp & License/Onboarding routing
+│   ├── main.dart                     # Single-workspace App entrypoint (com.iautec.dokotrak)
+│   ├── main_manager.dart             # Desktop Projects Manager entrypoint (com.iautec.dokotrak.manager)
+│   ├── manager/                      # Multi-workspace admin dashboard, license GUI & .workspaces.dokotrak
 │   ├── core/
 │   │   ├── l10n/app_strings.dart     # EN / FR localization dictionary
 │   │   ├── security/license_codec.dart # Shared pure-Dart HMAC-SHA256 license codec
 │   │   ├── theme/app_theme.dart      # ShadCN dark & light themes
 │   │   └── utils/
+│   │       ├── bulk_import_parser.dart # CSV & Excel (.xlsx) parser for bulk catalogs/instruments
 │   │       ├── document_parser.dart  # PDF, DOCX, TXT, MD, CSV, JSON extractor & chunker
 │   │       └── prompt_normalizer.dart# ISA-5.1 TAG & Siemens S7/IEC address normalizer
 │   ├── models/
@@ -144,7 +147,19 @@ flutter run -d windows              # Windows desktop
 flutter run -d <phone-serial-id>    # Physical USB/Wi-Fi Android device
 ```
 
-### 6. Build Android APK
+### 6. Run & Build DokoTrak Projects Manager (Desktop Multi-Workspace Admin)
+
+**DokoTrak Projects Manager** (`com.iautec.dokotrak.manager`) lets you manage multiple isolated customer workspaces, bulk-import catalogs & instruments (CSV / Excel `.xlsx`), test RAG + AI chat, issue license keys via GUI, export ship-ready `.dokotrak` customer bundles, and back up/restore all workspaces as `.workspaces.dokotrak`.
+
+```bash
+# Run DokoTrak Projects Manager on Windows (or -d macos / -d linux)
+flutter run -d windows -t lib/main_manager.dart
+
+# Build standalone Windows desktop binary
+flutter build windows --release -t lib/main_manager.dart
+```
+
+### 7. Build Android APK
 
 ```bash
 # Debug APK for x86_64 Android Emulator

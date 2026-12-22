@@ -11,6 +11,7 @@ import '../../models/domain_models.dart';
 import '../../models/model_config.dart';
 import '../../services/file_storage_service.dart';
 import '../../state/app_state.dart';
+import 'bulk_import_screen.dart';
 import 'hf_explorer_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -360,16 +361,26 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: state.isIndexing ? null : state.reindexAllDocuments,
             ),
             ShadIconButton.ghost(
-              icon: const Icon(LucideIcons.fileSpreadsheet, size: 15),
-              onPressed: _showCsvImportDialog,
-            ),
-            ShadIconButton.ghost(
               icon: Icon(
                 _instrumentsGrid ? LucideIcons.list : LucideIcons.layoutGrid,
                 size: 16,
               ),
               onPressed: () =>
                   setState(() => _instrumentsGrid = !_instrumentsGrid),
+            ),
+            const SizedBox(width: 4),
+            ShadButton.outline(
+              size: ShadButtonSize.sm,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BulkImportScreen(
+                    appState: widget.appState,
+                    kind: BulkImportKind.instruments,
+                  ),
+                ),
+              ),
+              leading: const Icon(LucideIcons.fileSpreadsheet, size: 14),
+              child: const Text('Bulk'),
             ),
             const SizedBox(width: 4),
             ShadButton(
@@ -611,6 +622,20 @@ class _SettingsScreenState extends State<SettingsScreen>
                 size: 16,
               ),
               onPressed: () => setState(() => _catalogsGrid = !_catalogsGrid),
+            ),
+            const SizedBox(width: 4),
+            ShadButton.outline(
+              size: ShadButtonSize.sm,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BulkImportScreen(
+                    appState: widget.appState,
+                    kind: BulkImportKind.catalogs,
+                  ),
+                ),
+              ),
+              leading: const Icon(LucideIcons.fileSpreadsheet, size: 14),
+              child: const Text('Bulk'),
             ),
             const SizedBox(width: 4),
             ShadButton(
@@ -1204,53 +1229,6 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  void _showCsvImportDialog() {
-    final csvCtrl = TextEditingController(
-      text:
-          'name,description,catalog,TAG,ADRESS,CARTE,DEVICE\n14 FT 0910,Flow transmitter outlet,Flow Sensors,14 FT 0910,PIW264,AI02,ACU-PLC-01',
-    );
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(widget.appState.strings.t('import_csv')),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: TextField(
-            controller: csvCtrl,
-            maxLines: 8,
-            style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: 'Paste CSV rows...',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(widget.appState.strings.t('cancel')),
-          ),
-          ShadButton(
-            size: ShadButtonSize.sm,
-            onPressed: () async {
-              final count =
-                  await widget.appState.importInstrumentsCsv(csvCtrl.text);
-              if (ctx.mounted) {
-                Navigator.pop(ctx);
-              }
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Imported $count instruments!')),
-                );
-              }
-            },
-            child: const Text('Import'),
-          ),
-        ],
       ),
     );
   }
