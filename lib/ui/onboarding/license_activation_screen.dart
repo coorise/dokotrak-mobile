@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/security/license_codec.dart';
-import '../../core/theme/app_theme.dart';
 import '../../state/app_state.dart';
+import '../widgets/dokotrak_logo.dart';
 
 class LicenseActivationScreen extends StatefulWidget {
   final AppState appState;
@@ -102,28 +102,7 @@ class _LicenseActivationScreenState extends State<LicenseActivationScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                Container(
-                  width: 78,
-                  height: 78,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.primaryIndigo.withValues(alpha: 0.28),
-                        AppTheme.accentCyan.withValues(alpha: 0.2),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: AppTheme.primaryIndigo.withValues(alpha: 0.5),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: const Icon(
-                    LucideIcons.keyRound,
-                    size: 34,
-                    color: AppTheme.accentCyan,
-                  ),
-                ),
+                const DokoTrakLogo(size: 78, borderRadius: 20, padding: 8),
                 const SizedBox(height: 20),
                 Text(
                   s.isFr ? 'Activation DokoTrak' : 'DokoTrak Activation',

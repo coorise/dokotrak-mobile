@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../ui/widgets/dokotrak_logo.dart';
 import '../services/manager_store_service.dart';
 import '../state/manager_state.dart';
 import 'licenses_view.dart';
@@ -52,20 +53,10 @@ class ManagerShell extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                       child: Row(
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  AppTheme.primaryIndigo,
-                                  AppTheme.accentCyan,
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(LucideIcons.layers,
-                                color: Colors.white, size: 19),
+                          const DokoTrakLogo(
+                            size: 38,
+                            borderRadius: 10,
+                            padding: 4,
                           ),
                           const SizedBox(width: 10),
                           Expanded(

@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/model_config.dart';
 import '../../state/app_state.dart';
 import '../settings/hf_explorer_screen.dart';
+import '../widgets/dokotrak_logo.dart';
 
 class GetStartedScreen extends StatefulWidget {
   final AppState appState;
@@ -82,16 +83,7 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppTheme.primaryIndigo, AppTheme.accentCyan],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(LucideIcons.cpu, color: Colors.white, size: 20),
-                  ),
+                  const DokoTrakLogo(size: 36, borderRadius: 10, padding: 4),
                   const SizedBox(width: 10),
                   Text(
                     s.t('app_name'),

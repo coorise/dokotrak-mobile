@@ -175,6 +175,7 @@ flutter build apk --release --target-platform android-arm64
 
 - **Developer Architecture Guide**: [docs/dev/ARCHITECTURE.md](docs/dev/ARCHITECTURE.md)
 - **Deep Code Reference**: [docs/dev/CODE.md](docs/dev/CODE.md)
+- **Projects Manager Admin Guide**: [docs/dev/ADMIN_GUIDE.md](docs/dev/ADMIN_GUIDE.md)
 - **AI Coding Agent Instructions & MCP Tools**: [docs/dev/INSTRUCTIONS.md](docs/dev/INSTRUCTIONS.md)
 - **License Key System & CLI Reference**: [docs/dev/LICENSE_SYSTEM.md](docs/dev/LICENSE_SYSTEM.md)
 - **Customer Hands-On User Guide**: [docs/customer/USER_GUIDE.md](docs/customer/USER_GUIDE.md)

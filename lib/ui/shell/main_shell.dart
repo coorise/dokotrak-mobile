@@ -7,6 +7,7 @@ import '../chat/chat_screen.dart';
 import '../home/home_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
+import '../widgets/dokotrak_logo.dart';
 import 'semantic_search_modal.dart';
 
 class MainShell extends StatefulWidget {
@@ -60,23 +61,7 @@ class _MainShellState extends State<MainShell> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                AppTheme.primaryIndigo,
-                                AppTheme.accentCyan,
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            LucideIcons.cpu,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ),
+                        const DokoTrakLogo(size: 32, borderRadius: 9, padding: 3),
                         const SizedBox(width: 8),
                         Text(
                           s.t('app_name'),
