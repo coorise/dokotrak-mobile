@@ -29,7 +29,7 @@ It replaces legacy client-server + proot mobile deployments with a single native
 ## Project Structure
 
 ```text
-autoscan/
+dokotrak-mobile/
 ├── android/                          # Android project (applicationId: com.iautec.dokotrak)
 ├── ios/                              # iOS project (bundleId: com.iautec.dokotrak)
 ├── tool/
@@ -81,20 +81,32 @@ autoscan/
 
 ## Commands to Run
 
-### 1. Install Dependencies
+### 1. Clone the Repository
+
+```bash
+# Clone main (stable)
+git clone https://github.com/coorise/dokotrak-mobile.git
+cd dokotrak-mobile
+
+# Or clone the dev branch directly
+git clone -b dev https://github.com/coorise/dokotrak-mobile.git
+cd dokotrak-mobile
+```
+
+### 2. Install Dependencies
 
 ```bash
 flutter pub get
 ```
 
-### 2. Run Static Analysis & Unit Tests
+### 3. Run Static Analysis & Unit Tests
 
 ```bash
 flutter analyze --no-fatal-infos
 flutter test
 ```
 
-### 3. Generate a License Key (Required on First Launch)
+### 4. Generate a License Key (Required on First Launch)
 
 ```bash
 # Perpetual (unlimited) key
@@ -113,14 +125,26 @@ dart run tool/license_keygen.dart --days 90 --count 5
 dart run tool/license_keygen.dart --verify DKTK-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
 ```
 
-### 4. Run on Connected Device / Emulator
+### 5. Run on a Connected Device or Emulator
 
 ```bash
+# List all connected devices and their IDs
 flutter devices
-flutter run
+
+# (Optional) List & launch an Android emulator if none is running
+flutter emulators
+flutter emulators --launch <emulator-id>
+
+# Run on a specific device using its device ID (-d)
+flutter run -d <device-id>
+
+# Examples:
+flutter run -d emulator-5554        # Android emulator
+flutter run -d windows              # Windows desktop
+flutter run -d <phone-serial-id>    # Physical USB/Wi-Fi Android device
 ```
 
-### 5. Build Android APK
+### 6. Build Android APK
 
 ```bash
 # Debug APK for x86_64 Android Emulator
