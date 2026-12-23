@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/responsive.dart';
 import '../../ui/shell/main_shell.dart';
+import '../../ui/widgets/backup_transfer_dialogs.dart';
 import '../state/manager_state.dart';
 
 /// Displays the full DokoTrak single-workspace UI (`MainShell` — Home, AI Chat,
@@ -77,13 +78,28 @@ class WorkspaceEditorView extends StatelessWidget {
                 onPressed: () async {
                   final picked = await FilePicker.pickFile(type: FileType.any);
                   if (picked == null || picked.path == null) return;
+                  final bundle = File(picked.path!);
+                  final manifest = await appState.storageService
+                      .inspectBackupManifest(bundle);
+                  if (!context.mounted) return;
+                  final opts = await showBackupImportOptionsDialog(
+                    context,
+                    currentMediaPath: appState.storageService.mediaRootDir.path,
+                    currentModelsPath: appState.storageService.modelsDir.path,
+                    manifest: manifest,
+                  );
+                  if (opts == null) return;
                   await manager.importBackupIntoActiveWorkspace(
-                    File(picked.path!),
+                    bundle,
+                    overrideMediaRootPath: opts.overrideMediaRootPath,
+                    overrideModelsRootPath: opts.overrideModelsRootPath,
                   );
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Restored .dokotrak backup into workspace.'),
+                      content: Text(
+                        'Restored .dokotrak backup & refactored all media/model paths.',
+                      ),
                     ),
                   );
                 },
@@ -94,9 +110,16 @@ class WorkspaceEditorView extends StatelessWidget {
               ShadButton(
                 size: ShadButtonSize.sm,
                 onPressed: () async {
+                  final opts = await showBackupExportOptionsDialog(context);
+                  if (opts == null) return;
                   final safeName = '${ws.customerName}_${ws.name}'
                       .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-                  final out = await manager.exportWorkspaceBundle(ws);
+                  final out = await manager.exportWorkspaceBundle(
+                    ws,
+                    includeMedia: opts.includeMedia,
+                    targetMediaPathHint: opts.targetMediaPathHint,
+                    targetModelsPathHint: opts.targetModelsPathHint,
+                  );
                   final bytes = await out.readAsBytes();
                   final savedUri = await FilePicker.saveFile(
                     dialogTitle: 'Export Customer Workspace (.dokotrak)',

@@ -5,6 +5,7 @@ import 'package:archive/archive_io.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/utils/storage_path_resolver.dart';
 import 'database_service.dart';
 
 class StorageStats {
@@ -40,10 +41,12 @@ class FileStorageService {
 
   final _uuid = const Uuid();
   late Directory _rootDir;
+  late Directory _mediaRootDir;
   late Directory _filesDir;
   late Directory _imagesDir;
   late Directory _modelsDir;
   late Directory _backupsDir;
+  StoragePathConfig _pathConfig = const StoragePathConfig();
   bool _initialized = false;
 
   FileStorageService({
@@ -52,32 +55,73 @@ class FileStorageService {
   });
 
   Directory get rootDir => _rootDir;
+  Directory get mediaRootDir => _mediaRootDir;
   Directory get filesDir => _filesDir;
   Directory get imagesDir => _imagesDir;
   Directory get modelsDir => _modelsDir;
   Directory get backupsDir => _backupsDir;
+  StoragePathConfig get pathConfig => _pathConfig;
 
-  Future<void> init() async {
+  Future<void> init({StoragePathConfig? config}) async {
+    if (config != null) {
+      _pathConfig = config;
+      _initialized = false;
+    }
     if (_initialized) return;
-    if (customRootDirPath != null && customRootDirPath!.isNotEmpty) {
+
+    final envRoot = StoragePathResolver.envRootPath;
+    if (_pathConfig.dataRootPath.trim().isNotEmpty) {
+      _rootDir = Directory(_pathConfig.dataRootPath.trim());
+    } else if (customRootDirPath != null && customRootDirPath!.isNotEmpty) {
       _rootDir = Directory(customRootDirPath!);
+    } else if (envRoot != null) {
+      _rootDir = Directory(StoragePathResolver.joinPath(envRoot, 'data'));
     } else {
       final appDoc = await getApplicationDocumentsDirectory();
       _rootDir = Directory('${appDoc.path}${Platform.pathSeparator}dokotrak_data');
     }
-    _filesDir = Directory('${_rootDir.path}${Platform.pathSeparator}files');
-    _imagesDir = Directory('${_rootDir.path}${Platform.pathSeparator}images');
-    _modelsDir = (sharedModelsDirPath != null && sharedModelsDirPath!.isNotEmpty)
-        ? Directory(sharedModelsDirPath!)
-        : Directory('${_rootDir.path}${Platform.pathSeparator}models');
+
+    if (_pathConfig.mediaRootPath.trim().isNotEmpty) {
+      _mediaRootDir = Directory(_pathConfig.mediaRootPath.trim());
+    } else {
+      _mediaRootDir = _rootDir;
+    }
+
+    _filesDir = Directory('${_mediaRootDir.path}${Platform.pathSeparator}files');
+    _imagesDir =
+        Directory('${_mediaRootDir.path}${Platform.pathSeparator}images');
+
+    if (_pathConfig.modelsRootPath.trim().isNotEmpty) {
+      _modelsDir = Directory(_pathConfig.modelsRootPath.trim());
+    } else if (sharedModelsDirPath != null &&
+        sharedModelsDirPath!.isNotEmpty) {
+      _modelsDir = Directory(sharedModelsDirPath!);
+    } else if (envRoot != null && customRootDirPath == null) {
+      _modelsDir = Directory(StoragePathResolver.joinPath(envRoot, 'models'));
+    } else {
+      _modelsDir = Directory('${_rootDir.path}${Platform.pathSeparator}models');
+    }
+
     _backupsDir = Directory('${_rootDir.path}${Platform.pathSeparator}backups');
 
-    for (final d in [_rootDir, _filesDir, _imagesDir, _modelsDir, _backupsDir]) {
+    for (final d in [
+      _rootDir,
+      _mediaRootDir,
+      _filesDir,
+      _imagesDir,
+      _modelsDir,
+      _backupsDir,
+    ]) {
       if (!await d.exists()) {
         await d.create(recursive: true);
       }
     }
     _initialized = true;
+  }
+
+  /// Dynamically reconfigures Data, Media, and Models directories at runtime.
+  Future<void> configurePaths(StoragePathConfig config) async {
+    await init(config: config);
   }
 
   Future<File> saveManagedFile(File source, {required String originalName}) async {
@@ -135,20 +179,30 @@ class FileStorageService {
     );
   }
 
-  /// Create a portable `.dokotrak` ZIP bundle containing DB JSON, settings,
-  /// uploaded documents, and images.
+  /// Create a portable `.dokotrak` ZIP bundle containing tokenized OS-agnostic
+  /// DB JSON, settings, and (optionally) uploaded documents & images.
   Future<File> createBackupBundle({
     required DatabaseService dbService,
     required Map<String, dynamic> preferences,
     String? customOutputPath,
+    bool includeMedia = true,
+    String? targetMediaPathHint,
+    String? targetModelsPathHint,
   }) async {
     await init();
     final archive = Archive();
 
-    final dbJson = await dbService.exportAllTables();
+    final rawDbJson = await dbService.exportAllTables();
+    final tokenizedDbJson =
+        StoragePathResolver.tokenizeDatabaseExport(rawDbJson);
+
     final manifest = {
       'format': 'dokotrak_bundle',
-      'version': 1,
+      'version': 2,
+      'portableTokens': true,
+      'includesMedia': includeMedia,
+      'targetMediaPathHint': targetMediaPathHint ?? '',
+      'targetModelsPathHint': targetModelsPathHint ?? '',
       'createdAt': DateTime.now().toIso8601String(),
     };
 
@@ -158,7 +212,7 @@ class FileStorageService {
     }
 
     addJson('manifest.json', manifest);
-    addJson('database.json', dbJson);
+    addJson('database.json', tokenizedDbJson);
     addJson('preferences.json', preferences);
 
     Future<void> packDir(Directory dir, String prefix) async {
@@ -172,8 +226,10 @@ class FileStorageService {
       }
     }
 
-    await packDir(_filesDir, 'files');
-    await packDir(_imagesDir, 'images');
+    if (includeMedia) {
+      await packDir(_filesDir, 'files');
+      await packDir(_imagesDir, 'images');
+    }
 
     final zipBytes = ZipEncoder().encode(archive);
     final stamp = DateTime.now()
@@ -188,13 +244,51 @@ class FileStorageService {
     return outFile;
   }
 
+  /// Reads the `manifest.json` from a `.dokotrak` bundle without extracting it,
+  /// so the UI can show target path hints before restoring.
+  Future<Map<String, dynamic>> inspectBackupManifest(File bundleFile) async {
+    try {
+      final bytes = await bundleFile.readAsBytes();
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final mf = archive.findFile('manifest.json');
+      if (mf != null) {
+        final decoded = jsonDecode(utf8.decode(mf.content as List<int>));
+        if (decoded is Map<String, dynamic>) return decoded;
+      }
+    } catch (_) {}
+    return {};
+  }
+
   /// Restore a `.dokotrak` ZIP bundle into local storage and ToStore DB.
-  /// Returns restored preferences map if present.
+  /// Refactors all portable tokens & legacy absolute paths to match either
+  /// [overrideMediaRootPath] / [overrideModelsRootPath] or active directories.
   Future<Map<String, dynamic>> restoreBackupBundle({
     required File bundleFile,
     required DatabaseService dbService,
+    String? overrideMediaRootPath,
+    String? overrideModelsRootPath,
   }) async {
     await init();
+
+    final targetMediaRoot =
+        (overrideMediaRootPath != null && overrideMediaRootPath.trim().isNotEmpty)
+            ? Directory(overrideMediaRootPath.trim())
+            : _mediaRootDir;
+    final targetFilesDir =
+        Directory('${targetMediaRoot.path}${Platform.pathSeparator}files');
+    final targetImagesDir =
+        Directory('${targetMediaRoot.path}${Platform.pathSeparator}images');
+    final targetModelsDir = (overrideModelsRootPath != null &&
+            overrideModelsRootPath.trim().isNotEmpty)
+        ? Directory(overrideModelsRootPath.trim())
+        : _modelsDir;
+
+    for (final d in [targetMediaRoot, targetFilesDir, targetImagesDir, targetModelsDir]) {
+      if (!await d.exists()) {
+        await d.create(recursive: true);
+      }
+    }
+
     final bytes = await bundleFile.readAsBytes();
     final archive = ZipDecoder().decodeBytes(bytes);
 
@@ -213,74 +307,28 @@ class FileStorageService {
       } else if (file.name.startsWith('files/')) {
         final name = file.name.substring('files/'.length);
         if (name.isNotEmpty) {
-          final out = File('${_filesDir.path}${Platform.pathSeparator}$name');
+          final out =
+              File('${targetFilesDir.path}${Platform.pathSeparator}$name');
           await out.writeAsBytes(content);
         }
       } else if (file.name.startsWith('images/')) {
         final name = file.name.substring('images/'.length);
         if (name.isNotEmpty) {
-          final out = File('${_imagesDir.path}${Platform.pathSeparator}$name');
+          final out =
+              File('${targetImagesDir.path}${Platform.pathSeparator}$name');
           await out.writeAsBytes(content);
         }
       }
     }
 
     if (dbData != null) {
-      String remapPath(String oldPath, Directory targetDir) {
-        if (oldPath.isEmpty) return oldPath;
-        final baseName = oldPath.split(RegExp(r'[/\\]')).last;
-        return '${targetDir.path}${Platform.pathSeparator}$baseName';
-      }
-
-      // Rewrite file local_path entries to current device storage paths
-      final filesList = dbData['files'];
-      if (filesList is List) {
-        for (final item in filesList) {
-          if (item is Map<String, dynamic>) {
-            final oldPath = '${item['local_path'] ?? ''}';
-            if (oldPath.isNotEmpty) {
-              item['local_path'] = remapPath(oldPath, _filesDir);
-            }
-          }
-        }
-      }
-
-      // Rewrite catalog & instrument image paths to current device storage paths
-      final catalogsList = dbData['catalogs'];
-      if (catalogsList is List) {
-        for (final item in catalogsList) {
-          if (item is Map<String, dynamic>) {
-            final img = '${item['image_path'] ?? ''}';
-            if (img.isNotEmpty) {
-              item['image_path'] = remapPath(img, _imagesDir);
-            }
-          }
-        }
-      }
-      final instList = dbData['instruments'];
-      if (instList is List) {
-        for (final item in instList) {
-          if (item is Map<String, dynamic>) {
-            final banner = '${item['banner_image_path'] ?? ''}';
-            if (banner.isNotEmpty) {
-              item['banner_image_path'] = remapPath(banner, _imagesDir);
-            }
-            final imgsJson = '${item['images_json'] ?? ''}';
-            if (imgsJson.isNotEmpty) {
-              try {
-                final decoded = jsonDecode(imgsJson);
-                if (decoded is List) {
-                  final remapped = decoded
-                      .map((e) => remapPath('$e', _imagesDir))
-                      .toList();
-                  item['images_json'] = jsonEncode(remapped);
-                }
-              } catch (_) {}
-            }
-          }
-        }
-      }
-      await dbService.importAllTables(dbData);
+      final resolvedDb = StoragePathResolver.resolveDatabaseImport(
+        dbData,
+        filesDirPath: targetFilesDir.path,
+        imagesDirPath: targetImagesDir.path,
+        modelsDirPath: targetModelsDir.path,
+      );
+      await dbService.importAllTables(resolvedDb);
     }
 
     return prefs;

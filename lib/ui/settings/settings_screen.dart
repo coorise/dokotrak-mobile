@@ -8,10 +8,12 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/responsive.dart';
+import '../../core/utils/storage_path_resolver.dart';
 import '../../models/domain_models.dart';
 import '../../models/model_config.dart';
 import '../../services/file_storage_service.dart';
 import '../../state/app_state.dart';
+import '../widgets/backup_transfer_dialogs.dart';
 import 'bulk_import_screen.dart';
 import 'hf_explorer_screen.dart';
 
@@ -1676,7 +1678,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                     child: Icon(LucideIcons.download, size: 16),
                   ),
                   onPressed: () async {
-                    final file = await state.exportBackup();
+                    final opts = await showBackupExportOptionsDialog(context);
+                    if (opts == null) return;
+                    final file = await state.exportBackup(
+                      includeMedia: opts.includeMedia,
+                      targetMediaPathHint: opts.targetMediaPathHint,
+                      targetModelsPathHint: opts.targetModelsPathHint,
+                    );
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Exported: ${file.path}')),
@@ -1695,10 +1703,29 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onPressed: () async {
                     final file = await FilePicker.pickFile(type: FileType.any);
                     if (file == null || file.path == null) return;
-                    await state.restoreBackup(File(file.path!));
+                    final bundle = File(file.path!);
+                    final manifest = await state.storageService
+                        .inspectBackupManifest(bundle);
+                    if (!context.mounted) return;
+                    final opts = await showBackupImportOptionsDialog(
+                      context,
+                      currentMediaPath: state.storageService.mediaRootDir.path,
+                      currentModelsPath: state.storageService.modelsDir.path,
+                      manifest: manifest,
+                    );
+                    if (opts == null) return;
+                    await state.restoreBackup(
+                      bundle,
+                      overrideMediaRootPath: opts.overrideMediaRootPath,
+                      overrideModelsRootPath: opts.overrideModelsRootPath,
+                    );
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Backup restored!')),
+                        const SnackBar(
+                          content: Text(
+                            'Backup restored & all media/model paths refactored!',
+                          ),
+                        ),
                       );
                     }
                   },
@@ -1813,6 +1840,84 @@ class _SettingsScreenState extends State<SettingsScreen>
                     child: Text(state.language == 'fr'
                         ? 'Français (FR)'
                         : 'English (EN)'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Storage Locations (Data, Media, Models) — OS-agnostic & customisable
+        ShadCard(
+          title: Text(
+            s.isFr
+                ? 'Emplacements de stockage (Modèles, Médias & Données)'
+                : 'Storage Locations (Models, Media & Data)',
+          ),
+          description: Text(
+            StoragePathResolver.envRootPath != null
+                ? 'Env ${StoragePathResolver.envRootVar} = ${StoragePathResolver.envRootPath}'
+                : 'Customize where GGUF models, media (images & docs), and workspace data are stored. Paths are tokenized on .dokotrak export.',
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                _buildStorageLocationRow(
+                  label: 'AI Models Folder (GGUF & mmproj)',
+                  currentPath: state.storageService.modelsDir.path,
+                  isCustom: state.storagePaths.modelsRootPath.isNotEmpty,
+                  onPick: () async {
+                    final dir = await FilePicker.getDirectoryPath(
+                      dialogTitle: 'Select AI Models Folder',
+                    );
+                    if (dir != null) {
+                      await state.updateStoragePaths(
+                        state.storagePaths.copyWith(modelsRootPath: dir),
+                      );
+                    }
+                  },
+                  onReset: () => state.updateStoragePaths(
+                    state.storagePaths.copyWith(modelsRootPath: ''),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildStorageLocationRow(
+                  label: 'Media Storage Folder (Images & Documents)',
+                  currentPath: state.storageService.mediaRootDir.path,
+                  isCustom: state.storagePaths.mediaRootPath.isNotEmpty,
+                  onPick: () async {
+                    final dir = await FilePicker.getDirectoryPath(
+                      dialogTitle: 'Select Media Folder',
+                    );
+                    if (dir != null) {
+                      await state.updateStoragePaths(
+                        state.storagePaths.copyWith(mediaRootPath: dir),
+                      );
+                    }
+                  },
+                  onReset: () => state.updateStoragePaths(
+                    state.storagePaths.copyWith(mediaRootPath: ''),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildStorageLocationRow(
+                  label: 'Workspace Data Root Folder',
+                  currentPath: state.storageService.rootDir.path,
+                  isCustom: state.storagePaths.dataRootPath.isNotEmpty,
+                  onPick: () async {
+                    final dir = await FilePicker.getDirectoryPath(
+                      dialogTitle: 'Select Data Root Folder',
+                    );
+                    if (dir != null) {
+                      await state.updateStoragePaths(
+                        state.storagePaths.copyWith(dataRootPath: dir),
+                      );
+                    }
+                  },
+                  onReset: () => state.updateStoragePaths(
+                    state.storagePaths.copyWith(dataRootPath: ''),
                   ),
                 ),
               ],
@@ -2453,6 +2558,64 @@ class _SettingsScreenState extends State<SettingsScreen>
       ],
     );
   }
+  Widget _buildStorageLocationRow({
+    required String label,
+    required String currentPath,
+    required bool isCustom,
+    required VoidCallback onPick,
+    required VoidCallback onReset,
+  }) {
+    final theme = ShadTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  currentPath,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (isCustom)
+            IconButton(
+              tooltip: 'Reset to default',
+              icon: const Icon(LucideIcons.rotateCcw, size: 15),
+              onPressed: onReset,
+            ),
+          ShadButton.outline(
+            size: ShadButtonSize.sm,
+            onPressed: onPick,
+            leading: const Icon(LucideIcons.folderOpen, size: 13),
+            child: const Text('Browse'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showUpdateLicenseDialog() {
     final ctrl = TextEditingController();
     final s = widget.appState.strings;

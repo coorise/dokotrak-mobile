@@ -7,6 +7,7 @@ import 'package:autoscan/core/security/license_codec.dart';
 import 'package:autoscan/core/utils/bulk_import_parser.dart';
 import 'package:autoscan/core/utils/prompt_normalizer.dart';
 import 'package:autoscan/core/utils/document_parser.dart';
+import 'package:autoscan/core/utils/storage_path_resolver.dart';
 import 'package:autoscan/manager/models/manager_models.dart';
 import 'package:autoscan/manager/services/manager_store_service.dart';
 
@@ -147,5 +148,59 @@ TAG | ADRESS | CARTE
       if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
       if (await tmpDir2.exists()) await tmpDir2.delete(recursive: true);
     }
+  });
+
+  test('StoragePathResolver tokenizes Windows paths and refactors to Android paths', () {
+    final winDb = {
+      'files': [
+        {'id': 'f1', 'local_path': r'C:\Users\Admin\Documents\dokotrak\files\manual.pdf'},
+      ],
+      'catalogs': [
+        {'id': 'c1', 'image_path': r'C:\Users\Admin\Documents\dokotrak\images\cat.png'},
+      ],
+      'instruments': [
+        {
+          'id': 'i1',
+          'banner_image_path': r'C:\Users\Admin\Documents\dokotrak\images\banner.jpg',
+          'images_json': jsonEncode([r'C:\Users\Admin\Documents\dokotrak\images\g1.jpg']),
+        },
+      ],
+      'installed_models': [
+        {
+          'id': 'm1',
+          'file_path': r'D:\AI_Models\LFM3-VL-2B-Q4_K_M.gguf',
+          'mmproj_path': r'D:\AI_Models\mmproj-LFM3-VL-2B-f16.gguf',
+        },
+      ],
+    };
+
+    final tokenized = StoragePathResolver.tokenizeDatabaseExport(winDb);
+    expect(
+      (tokenized['files'] as List).first['local_path'],
+      r'${DOKOTRAK_MEDIA_PATH}/files/manual.pdf',
+    );
+    expect(
+      (tokenized['installed_models'] as List).first['file_path'],
+      r'${DOKOTRAK_MODELS_PATH}/LFM3-VL-2B-Q4_K_M.gguf',
+    );
+
+    final resolved = StoragePathResolver.resolveDatabaseImport(
+      tokenized,
+      filesDirPath: '/storage/emulated/0/DokoTrak/media/files',
+      imagesDirPath: '/storage/emulated/0/DokoTrak/media/images',
+      modelsDirPath: '/storage/emulated/0/DokoTrak/models',
+    );
+    expect(
+      (resolved['files'] as List).first['local_path'],
+      endsWith('manual.pdf'),
+    );
+    expect(
+      (resolved['instruments'] as List).first['banner_image_path'],
+      contains('/storage/emulated/0/DokoTrak/media/images'),
+    );
+    expect(
+      (resolved['installed_models'] as List).first['mmproj_path'],
+      contains('/storage/emulated/0/DokoTrak/models'),
+    );
   });
 }

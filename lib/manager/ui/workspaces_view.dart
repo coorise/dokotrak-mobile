@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/responsive.dart';
+import '../../ui/widgets/backup_transfer_dialogs.dart';
 import '../models/manager_models.dart';
 import '../state/manager_state.dart';
 
@@ -180,9 +181,16 @@ class _WorkspacesViewState extends State<WorkspacesView> {
   }
 
   Future<void> _exportWorkspace(CustomerWorkspace ws) async {
+    final opts = await showBackupExportOptionsDialog(context);
+    if (opts == null) return;
     final safeName =
         '${ws.customerName}_${ws.name}'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final out = await widget.manager.exportWorkspaceBundle(ws);
+    final out = await widget.manager.exportWorkspaceBundle(
+      ws,
+      includeMedia: opts.includeMedia,
+      targetMediaPathHint: opts.targetMediaPathHint,
+      targetModelsPathHint: opts.targetModelsPathHint,
+    );
     final bytes = await out.readAsBytes();
     final savedUri = await FilePicker.saveFile(
       dialogTitle: 'Export Customer Workspace (.dokotrak)',

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/security/license_codec.dart';
+import '../../core/utils/storage_path_resolver.dart';
 import '../../state/app_state.dart';
 import '../models/manager_models.dart';
 import '../services/manager_store_service.dart';
@@ -17,6 +18,7 @@ class ManagerState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.dark;
   String language = 'en';
   bool useSharedModelsCache = true;
+  StoragePathConfig globalStoragePaths = const StoragePathConfig();
 
   List<CustomerWorkspace> workspaces = [];
   List<ManagedLicenseRecord> licenses = [];
@@ -43,6 +45,11 @@ class ManagerState extends ChangeNotifier {
         : ThemeMode.dark;
     language = '${settings['language'] ?? 'en'}';
     useSharedModelsCache = settings['useSharedModelsCache'] != false;
+    if (settings['globalStoragePaths'] is Map<String, dynamic>) {
+      globalStoragePaths = StoragePathConfig.fromJson(
+        settings['globalStoragePaths'] as Map<String, dynamic>,
+      );
+    }
 
     workspaces = await store.loadWorkspaces();
     licenses = await store.loadLicenses();
@@ -68,8 +75,19 @@ class ManagerState extends ChangeNotifier {
     notifyListeners();
   }
 
+  String get effectiveSharedModelsPath =>
+      globalStoragePaths.modelsRootPath.trim().isNotEmpty
+          ? globalStoragePaths.modelsRootPath.trim()
+          : store.sharedModelsDir.path;
+
   Future<void> setUseSharedModelsCache(bool value) async {
     useSharedModelsCache = value;
+    await _saveSettings();
+    notifyListeners();
+  }
+
+  Future<void> updateGlobalStoragePaths(StoragePathConfig next) async {
+    globalStoragePaths = next;
     await _saveSettings();
     notifyListeners();
   }
@@ -79,6 +97,7 @@ class ManagerState extends ChangeNotifier {
       'themeMode': themeMode == ThemeMode.light ? 'light' : 'dark',
       'language': language,
       'useSharedModelsCache': useSharedModelsCache,
+      'globalStoragePaths': globalStoragePaths.toJson(),
     });
   }
 
@@ -107,7 +126,7 @@ class ManagerState extends ChangeNotifier {
       workspaceId: id,
       workspaceRootPath: wsRoot,
       sharedModelsDirPath:
-          useSharedModelsCache ? store.sharedModelsDir.path : null,
+          useSharedModelsCache ? effectiveSharedModelsPath : null,
       skipLicenseGate: true,
     );
     await tempState.init();
@@ -224,6 +243,9 @@ class ManagerState extends ChangeNotifier {
   Future<File> exportWorkspaceBundle(
     CustomerWorkspace workspace, {
     String? customOutputPath,
+    bool includeMedia = true,
+    String? targetMediaPathHint,
+    String? targetModelsPathHint,
   }) async {
     final bool isAlreadyOpen = activeWorkspace?.id == workspace.id &&
         activeWorkspaceState != null;
@@ -232,6 +254,9 @@ class ManagerState extends ChangeNotifier {
     if (isAlreadyOpen) {
       outFile = await activeWorkspaceState!.exportBackup(
         customPath: customOutputPath,
+        includeMedia: includeMedia,
+        targetMediaPathHint: targetMediaPathHint,
+        targetModelsPathHint: targetModelsPathHint,
       );
       await _syncActiveWorkspaceStats();
     } else {
@@ -240,11 +265,16 @@ class ManagerState extends ChangeNotifier {
         workspaceId: workspace.id,
         workspaceRootPath: wsRoot,
         sharedModelsDirPath:
-            useSharedModelsCache ? store.sharedModelsDir.path : null,
+            useSharedModelsCache ? effectiveSharedModelsPath : null,
         skipLicenseGate: true,
       );
       await tempState.init();
-      outFile = await tempState.exportBackup(customPath: customOutputPath);
+      outFile = await tempState.exportBackup(
+        customPath: customOutputPath,
+        includeMedia: includeMedia,
+        targetMediaPathHint: targetMediaPathHint,
+        targetModelsPathHint: targetModelsPathHint,
+      );
       await tempState.closeWorkspace();
     }
 
@@ -261,10 +291,18 @@ class ManagerState extends ChangeNotifier {
     return outFile;
   }
 
-  Future<void> importBackupIntoActiveWorkspace(File bundleFile) async {
+  Future<void> importBackupIntoActiveWorkspace(
+    File bundleFile, {
+    String? overrideMediaRootPath,
+    String? overrideModelsRootPath,
+  }) async {
     final state = activeWorkspaceState;
     if (state == null) return;
-    await state.restoreBackup(bundleFile);
+    await state.restoreBackup(
+      bundleFile,
+      overrideMediaRootPath: overrideMediaRootPath,
+      overrideModelsRootPath: overrideModelsRootPath,
+    );
     await _syncActiveWorkspaceStats();
     notifyListeners();
   }

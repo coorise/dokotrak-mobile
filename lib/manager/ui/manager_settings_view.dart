@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/responsive.dart';
+import '../../core/utils/storage_path_resolver.dart';
 import '../services/manager_store_service.dart';
 import '../state/manager_state.dart';
 
@@ -163,8 +164,72 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
                 onChanged: (v) => m.setUseSharedModelsCache(v),
                 title: const Text('Share Local GGUF Models Cache Across Workspaces'),
                 subtitle: Text(
-                  'Models folder: ${m.store.sharedModelsDir.path}',
-                  style: const TextStyle(fontSize: 11),
+                  'Active Models Folder: ${m.effectiveSharedModelsPath}',
+                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _pathPickerRow(
+                context,
+                label: 'Global Shared AI Models Directory (GGUF & mmproj)',
+                path: m.effectiveSharedModelsPath,
+                isCustom: m.globalStoragePaths.modelsRootPath.isNotEmpty,
+                onPick: () async {
+                  final dir = await FilePicker.getDirectoryPath(
+                    dialogTitle: 'Select Global AI Models Directory',
+                  );
+                  if (dir != null) {
+                    await m.updateGlobalStoragePaths(
+                      m.globalStoragePaths.copyWith(modelsRootPath: dir),
+                    );
+                  }
+                },
+                onReset: () => m.updateGlobalStoragePaths(
+                  m.globalStoragePaths.copyWith(modelsRootPath: ''),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _pathPickerRow(
+                context,
+                label: 'Default Media Storage Directory (Images & Docs)',
+                path: m.globalStoragePaths.mediaRootPath.isNotEmpty
+                    ? m.globalStoragePaths.mediaRootPath
+                    : '${m.store.workspacesDir.path}${Platform.pathSeparator}<workspace>${Platform.pathSeparator}data',
+                isCustom: m.globalStoragePaths.mediaRootPath.isNotEmpty,
+                onPick: () async {
+                  final dir = await FilePicker.getDirectoryPath(
+                    dialogTitle: 'Select Default Media Directory',
+                  );
+                  if (dir != null) {
+                    await m.updateGlobalStoragePaths(
+                      m.globalStoragePaths.copyWith(mediaRootPath: dir),
+                    );
+                  }
+                },
+                onReset: () => m.updateGlobalStoragePaths(
+                  m.globalStoragePaths.copyWith(mediaRootPath: ''),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _pathPickerRow(
+                context,
+                label: 'Default Data Root Directory (DOKOTRAK_ROOT_PATH)',
+                path: m.globalStoragePaths.dataRootPath.isNotEmpty
+                    ? m.globalStoragePaths.dataRootPath
+                    : (StoragePathResolver.envRootPath ?? m.store.rootDir.path),
+                isCustom: m.globalStoragePaths.dataRootPath.isNotEmpty,
+                onPick: () async {
+                  final dir = await FilePicker.getDirectoryPath(
+                    dialogTitle: 'Select Default Data Root Directory',
+                  );
+                  if (dir != null) {
+                    await m.updateGlobalStoragePaths(
+                      m.globalStoragePaths.copyWith(dataRootPath: dir),
+                    );
+                  }
+                },
+                onReset: () => m.updateGlobalStoragePaths(
+                  m.globalStoragePaths.copyWith(dataRootPath: ''),
                 ),
               ),
               const Divider(),
@@ -220,6 +285,65 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
           ),
         ),
       ],
+      ),
+    );
+  }
+
+  Widget _pathPickerRow(
+    BuildContext context, {
+    required String label,
+    required String path,
+    required bool isCustom,
+    required VoidCallback onPick,
+    required VoidCallback onReset,
+  }) {
+    final theme = ShadTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  path,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (isCustom)
+            IconButton(
+              tooltip: 'Reset to default',
+              icon: const Icon(LucideIcons.rotateCcw, size: 15),
+              onPressed: onReset,
+            ),
+          ShadButton.outline(
+            size: ShadButtonSize.sm,
+            onPressed: onPick,
+            leading: const Icon(LucideIcons.folderOpen, size: 13),
+            child: const Text('Browse'),
+          ),
+        ],
       ),
     );
   }

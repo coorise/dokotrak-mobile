@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/l10n/app_strings.dart';
 import '../core/security/license_codec.dart';
+import '../core/utils/storage_path_resolver.dart';
 import '../models/domain_models.dart';
 import '../models/model_config.dart';
 import '../services/agent_service.dart';
@@ -47,6 +48,7 @@ class AppState extends ChangeNotifier {
 
   UserProfile userProfile = const UserProfile();
   InferenceSettings inferenceSettings = const InferenceSettings();
+  StoragePathConfig storagePaths = const StoragePathConfig();
 
   List<Catalog> catalogs = [];
   List<Instrument> instruments = [];
@@ -170,7 +172,8 @@ class AppState extends ChangeNotifier {
     if (!skipLicenseGate) {
       await licenseService.init(_prefs!);
     }
-    await storageService.init();
+    await _loadPrefs();
+    await storageService.init(config: storagePaths);
     await dbService.init();
 
     // Periodic expiration check (logs out automatically if key expires)
@@ -185,7 +188,6 @@ class AppState extends ChangeNotifier {
       });
     }
 
-    await _loadPrefs();
     await refreshAllData();
 
     // Pre-warm active local Chat/VL + Embedding models in background at startup
@@ -236,6 +238,11 @@ class AppState extends ChangeNotifier {
               map['inference_settings'] as Map<String, dynamic>,
             );
           }
+          if (map['storage_paths'] is Map<String, dynamic>) {
+            storagePaths = StoragePathConfig.fromJson(
+              map['storage_paths'] as Map<String, dynamic>,
+            );
+          }
         } catch (_) {}
       }
       return;
@@ -265,6 +272,15 @@ class AppState extends ChangeNotifier {
         );
       } catch (_) {}
     }
+
+    final spStr = p.getString('storage_paths');
+    if (spStr != null) {
+      try {
+        storagePaths = StoragePathConfig.fromJson(
+          jsonDecode(spStr) as Map<String, dynamic>,
+        );
+      } catch (_) {}
+    }
   }
 
   Future<void> _savePrefs() async {
@@ -279,6 +295,7 @@ class AppState extends ChangeNotifier {
           'language': language,
           'user_profile': userProfile.toJson(),
           'inference_settings': inferenceSettings.toJson(),
+          'storage_paths': storagePaths.toJson(),
         }),
       );
       return;
@@ -294,6 +311,27 @@ class AppState extends ChangeNotifier {
       'inference_settings',
       jsonEncode(inferenceSettings.toJson()),
     );
+    await p.setString('storage_paths', jsonEncode(storagePaths.toJson()));
+  }
+
+  Future<void> updateStoragePaths(
+    StoragePathConfig next, {
+    bool refactorExistingDbPaths = true,
+  }) async {
+    storagePaths = next;
+    await storageService.configurePaths(next);
+    if (refactorExistingDbPaths && dbService.isReady) {
+      final exported = await dbService.exportAllTables();
+      final resolved = StoragePathResolver.resolveDatabaseImport(
+        exported,
+        filesDirPath: storageService.filesDir.path,
+        imagesDirPath: storageService.imagesDir.path,
+        modelsDirPath: storageService.modelsDir.path,
+      );
+      await dbService.importAllTables(resolved);
+    }
+    await _savePrefs();
+    await refreshAllData();
   }
 
   Future<void> refreshAllData() async {
@@ -1097,7 +1135,12 @@ class AppState extends ChangeNotifier {
 
   // ---------------- BACKUP & RESTORE ----------------
 
-  Future<File> exportBackup({String? customPath}) async {
+  Future<File> exportBackup({
+    String? customPath,
+    bool includeMedia = true,
+    String? targetMediaPathHint,
+    String? targetModelsPathHint,
+  }) async {
     final prefsMap = {
       'userProfile': userProfile.toJson(),
       'language': language,
@@ -1107,13 +1150,41 @@ class AppState extends ChangeNotifier {
       dbService: dbService,
       preferences: prefsMap,
       customOutputPath: customPath,
+      includeMedia: includeMedia,
+      targetMediaPathHint: targetMediaPathHint,
+      targetModelsPathHint: targetModelsPathHint,
     );
   }
 
-  Future<void> restoreBackup(File bundleFile) async {
+  Future<void> restoreBackup(
+    File bundleFile, {
+    String? overrideMediaRootPath,
+    String? overrideModelsRootPath,
+    bool applyOverridesToActivePaths = true,
+  }) async {
+    if (applyOverridesToActivePaths &&
+        ((overrideMediaRootPath != null &&
+                overrideMediaRootPath.trim().isNotEmpty) ||
+            (overrideModelsRootPath != null &&
+                overrideModelsRootPath.trim().isNotEmpty))) {
+      storagePaths = storagePaths.copyWith(
+        mediaRootPath: (overrideMediaRootPath != null &&
+                overrideMediaRootPath.trim().isNotEmpty)
+            ? overrideMediaRootPath.trim()
+            : storagePaths.mediaRootPath,
+        modelsRootPath: (overrideModelsRootPath != null &&
+                overrideModelsRootPath.trim().isNotEmpty)
+            ? overrideModelsRootPath.trim()
+            : storagePaths.modelsRootPath,
+      );
+      await storageService.configurePaths(storagePaths);
+    }
+
     final restoredPrefs = await storageService.restoreBackupBundle(
       bundleFile: bundleFile,
       dbService: dbService,
+      overrideMediaRootPath: overrideMediaRootPath,
+      overrideModelsRootPath: overrideModelsRootPath,
     );
     if (restoredPrefs['userProfile'] is Map<String, dynamic>) {
       userProfile = UserProfile.fromJson(
