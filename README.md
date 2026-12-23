@@ -159,15 +159,40 @@ flutter run -d windows -t lib/main_manager.dart
 flutter build windows --release -t lib/main_manager.dart
 ```
 
-### 7. Build Android APK
+### 7. Build Android APK & Desktop Releases
 
 ```bash
-# Debug APK for x86_64 Android Emulator
+# Android Debug APK (x86_64 Emulator)
 flutter build apk --debug --target-platform android-x64
 
-# Release APK for physical ARM64 Android devices
+# Android Release APK (physical ARM64 phones)
 flutter build apk --release --target-platform android-arm64
+
+# Android Play Store App Bundle (AAB)
+flutter build appbundle --release
+
+# Windows Desktop (Single-Workspace App vs Projects Manager)
+flutter build windows --release                      # Single-workspace app
+flutter build windows --release -t lib/main_manager.dart  # Projects Manager
+
+# Linux / macOS Desktop
+flutter build linux --release -t lib/main_manager.dart
+flutter build macos --release -t lib/main_manager.dart
 ```
+
+### 8. Build Output Locations (Debug & Release by Platform)
+
+| Platform | Debug Output Path | Release Output Path | What to Ship |
+|---|---|---|---|
+| **Android (APK)** | `build/app/outputs/flutter-apk/app-debug.apk` | `build/app/outputs/flutter-apk/app-release.apk` | Single `.apk` file |
+| **Android (AAB)** | — | `build/app/outputs/bundle/release/app-release.aab` | Single `.aab` file (Play Store) |
+| **Windows (x64)** | `build/windows/x64/runner/Debug/` | `build/windows/x64/runner/Release/` | **Entire folder** (`autoscan.exe` + `data/` + all `.dll`s) |
+| **Linux (x64)** | `build/linux/x64/debug/bundle/` | `build/linux/x64/release/bundle/` | **Entire `bundle/` folder** (`autoscan` + `data/` + `lib/`) |
+| **macOS** | `build/macos/Build/Products/Debug/autoscan.app` | `build/macos/Build/Products/Release/autoscan.app` | `.app` bundle (or DMG) |
+| **iOS** | `build/ios/iphoneos/Runner.app` | `build/ios/ipa/*.ipa` (`flutter build ipa`) | Signed `.ipa` archive |
+| **Web** | — | `build/web/` (`flutter build web --release`) | Static `build/web/` directory |
+
+> **Windows Tip**: Always zip or package the **entire** `build/windows/x64/runner/Release/` directory (including `data/` and all `.dll` files such as `flutter_windows.dll` and `llamadart.dll`) — copying only `autoscan.exe` by itself will fail to launch.
 
 ---
 
