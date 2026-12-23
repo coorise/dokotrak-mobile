@@ -155,8 +155,11 @@ flutter run -d <phone-serial-id>    # Physical USB/Wi-Fi Android device
 # Run DokoTrak Projects Manager on Windows (or -d macos / -d linux)
 flutter run -d windows -t lib/main_manager.dart
 
-# Build standalone Windows desktop binary
-flutter build windows --release -t lib/main_manager.dart
+# Build standalone Windows desktop binary for Projects Manager (outputs dokotrak_manager.exe)
+# PowerShell:
+$env:DOKOTRAK_BINARY_NAME="dokotrak_manager"; flutter build windows --release -t lib/main_manager.dart
+# Bash (Linux/macOS):
+DOKOTRAK_BINARY_NAME=dokotrak_manager flutter build linux --release -t lib/main_manager.dart
 ```
 
 ### 7. Build Android APK & Desktop Releases
@@ -186,13 +189,13 @@ flutter build macos --release -t lib/main_manager.dart
 |---|---|---|---|
 | **Android (APK)** | `build/app/outputs/flutter-apk/app-debug.apk` | `build/app/outputs/flutter-apk/app-release.apk` | Single `.apk` file |
 | **Android (AAB)** | — | `build/app/outputs/bundle/release/app-release.aab` | Single `.aab` file (Play Store) |
-| **Windows (x64)** | `build/windows/x64/runner/Debug/` | `build/windows/x64/runner/Release/` | **Entire folder** (`autoscan.exe` + `data/` + all `.dll`s) |
-| **Linux (x64)** | `build/linux/x64/debug/bundle/` | `build/linux/x64/release/bundle/` | **Entire `bundle/` folder** (`autoscan` + `data/` + `lib/`) |
-| **macOS** | `build/macos/Build/Products/Debug/autoscan.app` | `build/macos/Build/Products/Release/autoscan.app` | `.app` bundle (or DMG) |
+| **Windows (x64)** | `build/windows/x64/runner/Debug/` | `build/windows/x64/runner/Release/` | **Entire folder** (`dokotrak.exe` or `dokotrak_manager.exe` + `data/` + all `.dll`s) |
+| **Linux (x64)** | `build/linux/x64/debug/bundle/` | `build/linux/x64/release/bundle/` | **Entire `bundle/` folder** (`dokotrak` or `dokotrak_manager` + `data/` + `lib/`) |
+| **macOS** | `build/macos/Build/Products/Debug/dokotrak.app` | `build/macos/Build/Products/Release/dokotrak.app` | `.app` bundle (or DMG) |
 | **iOS** | `build/ios/iphoneos/Runner.app` | `build/ios/ipa/*.ipa` (`flutter build ipa`) | Signed `.ipa` archive |
 | **Web** | — | `build/web/` (`flutter build web --release`) | Static `build/web/` directory |
 
-> **Windows Tip**: Always zip or package the **entire** `build/windows/x64/runner/Release/` directory (including `data/` and all `.dll` files such as `flutter_windows.dll` and `llamadart.dll`) — copying only `autoscan.exe` by itself will fail to launch.
+> **Windows Tip**: Always zip or package the **entire** `build/windows/x64/runner/Release/` directory (including `data/` and all `.dll` files such as `flutter_windows.dll` and `llamadart.dll`) — copying only `dokotrak.exe` / `dokotrak_manager.exe` by itself will fail to launch.
 
 ---
 

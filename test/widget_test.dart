@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:autoscan/core/security/license_codec.dart';
-import 'package:autoscan/core/utils/bulk_import_parser.dart';
-import 'package:autoscan/core/utils/prompt_normalizer.dart';
-import 'package:autoscan/core/utils/document_parser.dart';
-import 'package:autoscan/core/utils/storage_path_resolver.dart';
-import 'package:autoscan/manager/models/manager_models.dart';
-import 'package:autoscan/manager/services/manager_store_service.dart';
+import 'package:dokotrak/core/security/license_codec.dart';
+import 'package:dokotrak/core/utils/bulk_import_parser.dart';
+import 'package:dokotrak/core/utils/prompt_normalizer.dart';
+import 'package:dokotrak/core/utils/document_parser.dart';
+import 'package:dokotrak/core/utils/storage_path_resolver.dart';
+import 'package:dokotrak/manager/models/manager_models.dart';
+import 'package:dokotrak/manager/services/manager_store_service.dart';
 
 void main() {
   test('PromptNormalizer extracts ISA-5.1 tags and Siemens addresses', () {

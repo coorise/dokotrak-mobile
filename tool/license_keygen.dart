@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:autoscan/core/security/license_codec.dart';
+import 'package:dokotrak/core/security/license_codec.dart';
 
 /// DokoTrak Offline License Key Generator CLI
 ///

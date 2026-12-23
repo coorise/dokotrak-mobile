@@ -1,6 +1,6 @@
 {
-    "name": "autoscan",
-    "short_name": "autoscan",
+    "name": "DokoTrak",
+    "short_name": "DokoTrak",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

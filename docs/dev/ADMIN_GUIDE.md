@@ -16,9 +16,12 @@ This guide walks IAUTEC administrators and deployment engineers through **DokoTr
 # Run on Windows (or replace with -d macos / -d linux)
 flutter run -d windows -t lib/main_manager.dart
 
-# Build standalone desktop releases
-flutter build windows --release -t lib/main_manager.dart
-flutter build linux --release -t lib/main_manager.dart
+# Build standalone Windows release (outputs dokotrak_manager.exe)
+# PowerShell:
+$env:DOKOTRAK_BINARY_NAME="dokotrak_manager"; flutter build windows --release -t lib/main_manager.dart
+
+# Build standalone Linux / macOS releases (Bash)
+DOKOTRAK_BINARY_NAME=dokotrak_manager flutter build linux --release -t lib/main_manager.dart
 flutter build macos --release -t lib/main_manager.dart
 ```
 
@@ -26,9 +29,9 @@ flutter build macos --release -t lib/main_manager.dart
 
 | Platform | Debug Output Path | Release Output Path | Packaging Notes |
 |---|---|---|---|
-| **Windows (x64)** | `build/windows/x64/runner/Debug/` | `build/windows/x64/runner/Release/` | Ship the **entire folder** (`autoscan.exe`, `data/`, and all `.dll`s including `flutter_windows.dll` & `llamadart.dll`). |
-| **Linux (x64)** | `build/linux/x64/debug/bundle/` | `build/linux/x64/release/bundle/` | Ship the **entire `bundle/` folder** (`autoscan`, `data/`, `lib/`). |
-| **macOS** | `build/macos/Build/Products/Debug/autoscan.app` | `build/macos/Build/Products/Release/autoscan.app` | Distribute the `.app` bundle or wrap in a `.dmg`. |
+| **Windows (x64)** | `build/windows/x64/runner/Debug/` | `build/windows/x64/runner/Release/` | Ship the **entire folder** (`dokotrak_manager.exe`, `data/`, and all `.dll`s including `flutter_windows.dll` & `llamadart.dll`). |
+| **Linux (x64)** | `build/linux/x64/debug/bundle/` | `build/linux/x64/release/bundle/` | Ship the **entire `bundle/` folder** (`dokotrak_manager`, `data/`, `lib/`). |
+| **macOS** | `build/macos/Build/Products/Debug/dokotrak.app` | `build/macos/Build/Products/Release/dokotrak.app` | Distribute the `.app` bundle or wrap in a `.dmg`. |
 
 ---
 
